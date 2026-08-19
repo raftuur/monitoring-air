@@ -1,0 +1,192 @@
+/* ==========================
+   DASHBOARD
+========================== */
+
+.card-widget{
+
+    border:none;
+
+    border-radius:18px;
+
+    transition:.3s;
+
+    box-shadow:0 5px 20px rgba(0,0,0,.08);
+
+}
+
+.card-widget:hover{
+
+    transform:translateY(-4px);
+
+}
+
+.widget-icon{
+
+    width:65px;
+
+    height:65px;
+
+    border-radius:15px;
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    color:#fff;
+
+    font-size:28px;
+
+}
+
+.progress{
+
+    height:8px;
+
+    border-radius:20px;
+
+}
+/* ========================================
+   DASHBOARD
+======================================== */
+
+.dashboard-header {
+    margin-bottom: 24px;
+}
+
+
+/* ========================================
+   SUMMARY CARDS
+======================================== */
+
+.dashboard-summary .row {
+    --bs-gutter-x: 1.5rem;
+    --bs-gutter-y: 1.5rem;
+}
+
+.dashboard-summary .card-widget {
+    height: 100%;
+}
+
+
+/* ========================================
+   FLOW + STATUS
+======================================== */
+
+.dashboard-row > div {
+    display: flex;
+}
+
+.dashboard-row .card-widget {
+    width: 100%;
+    height: 100%;
+    margin-bottom: 0 !important;
+}
+
+
+/* ========================================
+   CARD
+======================================== */
+
+.card-widget {
+    border: none;
+    border-radius: 16px;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06);
+    overflow: hidden;
+}
+
+
+/* ========================================
+   CARD HEADER
+======================================== */
+
+.card-widget .card-header {
+    min-height: 52px;
+
+    display: flex;
+    align-items: center;
+
+    padding: 0 18px;
+
+    background: #ffffff;
+
+    border-bottom: 1px solid #e9ecef;
+}
+
+
+/* ========================================
+   CARD BODY
+======================================== */
+
+.card-widget .card-body {
+    padding: 20px;
+}
+
+
+/* ========================================
+   FLOW + STATUS TABLE
+======================================== */
+
+.dashboard-row table {
+    width: 100%;
+}
+
+.dashboard-row table td {
+    padding: 10px 0;
+    vertical-align: middle;
+}
+
+.dashboard-row table td:first-child {
+    color: #333;
+}
+
+.dashboard-row table td:last-child {
+    text-align: right;
+}
+
+
+/* ========================================
+   PROGRESS
+======================================== */
+
+.card-widget .progress {
+    height: 7px;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+
+/* ========================================
+   GRAPH
+======================================== */
+
+.dashboard-chart {
+    min-height: 400px;
+}
+
+
+/* ========================================
+   RESPONSIVE
+======================================== */
+
+@media (max-width: 1199px) {
+
+    .dashboard-row > div {
+        margin-bottom: 0;
+    }
+
+}
+
+
+@media (max-width: 767px) {
+
+    .dashboard-header h2 {
+        font-size: 24px;
+    }
+
+    .card-widget .card-body {
+        padding: 16px;
+    }
+
+}
