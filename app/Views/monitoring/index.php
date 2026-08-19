@@ -20,4 +20,10 @@
 
 <?= $this->include('monitoring/components/table') ?>
 
+<script>
+    const monitoringApiUrl = "<?= base_url('api/monitoring') ?>";
+</script>
+
+<script src="<?= base_url('assets/js/monitoring.js') ?>"></script>
+
 <?= $this->endSection() ?>

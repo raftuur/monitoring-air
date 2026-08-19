@@ -11,6 +11,8 @@ document.addEventListener("DOMContentLoaded", function () {
             const period = document.getElementById("filterPeriod").value;
             const sensor = document.getElementById("filterSensor").value;
 
+            console.log("Filter:", period, sensor);
+
             loadMonitoring(period, sensor);
 
         });
@@ -35,26 +37,44 @@ document.addEventListener("DOMContentLoaded", function () {
 
 function loadMonitoring(period, sensor) {
 
-    fetch(
-        "/api/monitoring?period=" +
+    const url =
+        monitoringApiUrl +
+        "?period=" +
         encodeURIComponent(period) +
         "&sensor=" +
         encodeURIComponent(sensor) +
         "&time=" +
-        new Date().getTime(),
-        {
-            cache: "no-store"
-        }
-    )
+        new Date().getTime();
 
-        .then(response => response.json())
+    console.log("Request Monitoring:", url);
+
+    fetch(url, {
+        method: "GET",
+        cache: "no-store"
+    })
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error(
+                    "HTTP Error: " + response.status
+                );
+            }
+
+            return response.json();
+
+        })
 
         .then(result => {
 
-            console.log("Monitoring:", result);
+            console.log("Monitoring Response:", result);
 
             if (!result.success) {
-                console.error(result.message);
+
+                console.error(
+                    result.message || "Gagal mengambil data monitoring"
+                );
+
                 return;
             }
 
@@ -64,7 +84,10 @@ function loadMonitoring(period, sensor) {
 
         .catch(error => {
 
-            console.error("Monitoring error:", error);
+            console.error(
+                "Monitoring error:",
+                error
+            );
 
         });
 
@@ -73,10 +96,15 @@ function loadMonitoring(period, sensor) {
 
 function renderMonitoringTable(data) {
 
-    const tbody = document.getElementById("monitoringTableBody");
+    const tbody =
+        document.getElementById("monitoringTableBody");
 
     if (!tbody) {
-        console.error("monitoringTableBody tidak ditemukan");
+
+        console.error(
+            "monitoringTableBody tidak ditemukan"
+        );
+
         return;
     }
 
@@ -86,7 +114,10 @@ function renderMonitoringTable(data) {
 
         tbody.innerHTML = `
             <tr>
-                <td colspan="9" class="text-center py-4 text-muted">
+                <td
+                    colspan="9"
+                    class="text-center py-4 text-muted"
+                >
                     Tidak ada data monitoring.
                 </td>
             </tr>
@@ -112,7 +143,8 @@ function renderMonitoringTable(data) {
                 ? "bg-primary"
                 : "bg-secondary";
 
-        const row = document.createElement("tr");
+        const row =
+            document.createElement("tr");
 
         row.innerHTML = `
 
