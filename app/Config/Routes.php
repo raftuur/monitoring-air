@@ -34,3 +34,5 @@ $routes->get('api/control', 'Api\Control::index');
 $routes->post('api/control', 'Api\Control::update');
 
 $routes->post('api/setting', 'Api\Setting::update');
+
+$routes->post('setting/password', 'Setting::changePassword');

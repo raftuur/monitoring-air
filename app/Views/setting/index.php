@@ -317,6 +317,116 @@
 
     </div>
 
+    <!-- ========================= -->
+    <!-- UBAH PASSWORD -->
+    <!-- ========================= -->
+
+    <div class="col-12">
+
+        <div class="card card-widget">
+
+            <div class="card-header">
+                <strong>Ubah Password</strong>
+            </div>
+
+            <div class="card-body">
+
+                <form action="<?= base_url('setting/password') ?>" method="POST">
+
+                    <?= csrf_field() ?>
+
+                    <div class="row">
+
+                        <!-- Password Lama -->
+                        <div class="col-md-4 mb-3">
+
+                            <label
+                                for="currentPassword"
+                                class="form-label"
+                            >
+                                Password Lama
+                            </label>
+
+                            <input
+                                type="password"
+                                id="currentPassword"
+                                name="current_password"
+                                class="form-control"
+                                placeholder="Masukkan password lama"
+                                required
+                            >
+
+                        </div>
+
+                        <!-- Password Baru -->
+                        <div class="col-md-4 mb-3">
+
+                            <label
+                                for="newPassword"
+                                class="form-label"
+                            >
+                                Password Baru
+                            </label>
+
+                            <input
+                                type="password"
+                                id="newPassword"
+                                name="new_password"
+                                class="form-control"
+                                placeholder="Minimal 6 karakter"
+                                minlength="6"
+                                required
+                            >
+
+                        </div>
+
+                        <!-- Konfirmasi -->
+                        <div class="col-md-4 mb-3">
+
+                            <label
+                                for="confirmPassword"
+                                class="form-label"
+                            >
+                                Konfirmasi Password Baru
+                            </label>
+
+                            <input
+                                type="password"
+                                id="confirmPassword"
+                                name="confirm_password"
+                                class="form-control"
+                                placeholder="Ulangi password baru"
+                                minlength="6"
+                                required
+                            >
+
+                        </div>
+
+                    </div>
+
+                    <div class="d-flex justify-content-end mt-2">
+
+                        <button
+                            type="submit"
+                            class="btn btn-primary"
+                        >
+
+                            <i class="bi bi-key me-1"></i>
+
+                            Ubah Password
+
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </div>
+
 </div>
 
 
