@@ -39,10 +39,10 @@ class AutoControlService
         $control = $this->getLatestControl();
 
         $data = [
-            'mode'      => 'AUTO',
-            'pump'      => $control['pump'],
-            'valve_a'   => $control['valve_a'],
-            'valve_b'   => $control['valve_b'],
+            'mode'       => 'AUTO',
+            'pump'       => $control['pump'],
+            'valve_a'    => $control['valve_a'],
+            'valve_b'    => $control['valve_b'],
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
@@ -96,12 +96,16 @@ class AutoControlService
     {
         $control = $this->getLatestControl();
 
-        // Ambil pengaturan sistem
+        /*
+         * Ambil pengaturan sistem
+         */
         $setting = $this->settingModel
             ->orderBy('id', 'ASC')
             ->first();
 
-        // Jika belum ada setting
+        /*
+         * Default setting
+         */
         if (!$setting) {
 
             $setting = [
@@ -116,75 +120,96 @@ class AutoControlService
             ];
         }
 
-        // Hanya bekerja kalau mode sistem AUTO
+        /*
+         * Hanya bekerja pada mode AUTO
+         */
         if (($control['mode'] ?? 'AUTO') !== 'AUTO') {
             return $control;
         }
 
         /*
-         * Threshold sistem
-         *
-         * Nilai ini sementara.
-         * Nanti kita sesuaikan dengan rancangan alat.
+         * Ambil data sensor
          */
-
         $levelUtama = (float) ($sensor['level_utama'] ?? 0);
         $levelA     = (float) ($sensor['level_a'] ?? 0);
         $levelB     = (float) ($sensor['level_b'] ?? 0);
 
+        /*
+         * Batas sistem
+         */
         $minLevel = 60;
         $maxLevel = 95;
 
-        $valveA = $control['valve_a'] ?? 'CLOSE';
-        $valveB = $control['valve_b'] ?? 'CLOSE';
+        /*
+         * Kondisi awal
+         */
+        $pump = $control['pump'] ?? 'OFF';
+
+        $valveA = 'CLOSE';
+        $valveB = 'CLOSE';
+
 
         /*
-         * POMPA
+         ============================================================
+         * 1. KONTROL POMPA TORAN UTAMA
+         ============================================================
          *
-         * Toren utama rendah  -> pompa ON
-         * Toren utama tinggi  -> pompa OFF
+         * Toren Utama < 60%
+         *      -> Pompa ON
+         *
+         * Toren Utama >= 95%
+         *      -> Pompa OFF
+         *
+         * Di antara 60% - 94%
+         *      -> Pertahankan kondisi sebelumnya
          */
 
-        if ($levelUtama < 60) {
+        if ($levelUtama < $minLevel) {
 
-            // Toren utama di bawah 60%
-            // Pompa mengisi toren utama
             $pump = 'ON';
 
-        } elseif ($levelUtama >= 95) {
+        } elseif ($levelUtama >= $maxLevel) {
 
-            // Toren utama mencapai 95%
-            // Pompa dimatikan
             $pump = 'OFF';
 
         } else {
 
-            // Di antara 60% sampai kurang dari 95%
-            // Pertahankan kondisi pompa sebelumnya
-            $pump = $control['pump'];
+            $pump = $control['pump'] ?? 'OFF';
         }
 
+
         /*
-         * VALVE A & VALVE B
+         ============================================================
+         * 2. DISTRIBUSI AIR KE TOREN A DAN B
+         ============================================================
          *
-         * Logika distribusi air ke Toren A dan Toren B
+         * Jika Toren Utama < 60%
+         *      -> Tidak boleh distribusi
+         *
+         * Jika Toren Utama >= 60%
+         *      -> Distribusi diperbolehkan
+         *
+         * Sistem menentukan prioritas berdasarkan level A dan B.
          */
 
-        /*
-         * Jika Toren Utama di bawah 60%
-         * maka distribusi ke Toren A dan B dihentikan.
-         */
-        if ($levelUtama < 60) {
+        if ($levelUtama < $minLevel) {
 
-            // Air utama tidak cukup
+            /*
+             * Air Toren Utama belum mencukupi.
+             * Tutup kedua valve.
+             */
+
             $valveA = 'CLOSE';
             $valveB = 'CLOSE';
 
         } else {
 
             /*
-             * Jika kedua toren sudah mencapai 95%
+             ========================================================
+             * KEDUA TOREN SUDAH PENUH
+             ========================================================
              */
+
             if (
                 $levelA >= $maxLevel &&
                 $levelB >= $maxLevel
@@ -192,12 +217,93 @@ class AutoControlService
 
                 $valveA = 'CLOSE';
                 $valveB = 'CLOSE';
-
             }
 
+
             /*
-             * Jika hanya Toren A yang masih rendah
+             ========================================================
+             * A PENUH, B MASIH MEMBUTUHKAN AIR
+             ========================================================
              */
+
+            elseif (
+                $levelA >= $maxLevel &&
+                $levelB < $maxLevel
+            ) {
+
+                $valveA = 'CLOSE';
+                $valveB = 'OPEN';
+            }
+
+
+            /*
+             ========================================================
+             * B PENUH, A MASIH MEMBUTUHKAN AIR
+             ========================================================
+             */
+
+            elseif (
+                $levelB >= $maxLevel &&
+                $levelA < $maxLevel
+            ) {
+
+                $valveA = 'OPEN';
+                $valveB = 'CLOSE';
+            }
+
+
+            /*
+             ========================================================
+             * KEDUA TOREN DI BAWAH 60%
+             ========================================================
+             */
+
+            elseif (
+                $levelA < $minLevel &&
+                $levelB < $minLevel
+            ) {
+
+                /*
+                 * Jika level A lebih rendah
+                 * maka A diprioritaskan.
+                 */
+
+                if ($levelA < $levelB) {
+
+                    $valveA = 'OPEN';
+                    $valveB = 'CLOSE';
+                }
+
+                /*
+                 * Jika level B lebih rendah
+                 * maka B diprioritaskan.
+                 */
+
+                elseif ($levelB < $levelA) {
+
+                    $valveA = 'CLOSE';
+                    $valveB = 'OPEN';
+                }
+
+                /*
+                 * Jika level sama
+                 * maka kedua valve dibuka.
+                 */
+
+                else {
+
+                    $valveA = 'OPEN';
+                    $valveB = 'OPEN';
+                }
+            }
+
+
+            /*
+             ========================================================
+             * A DI BAWAH 60%, B SUDAH 60% ATAU LEBIH
+             ========================================================
+             */
+
             elseif (
                 $levelA < $minLevel &&
                 $levelB >= $minLevel
@@ -205,12 +311,15 @@ class AutoControlService
 
                 $valveA = 'OPEN';
                 $valveB = 'CLOSE';
-
             }
 
+
             /*
-             * Jika hanya Toren B yang masih rendah
+             ========================================================
+             * B DI BAWAH 60%, A SUDAH 60% ATAU LEBIH
+             ========================================================
              */
+
             elseif (
                 $levelB < $minLevel &&
                 $levelA >= $minLevel
@@ -218,49 +327,49 @@ class AutoControlService
 
                 $valveA = 'CLOSE';
                 $valveB = 'OPEN';
-
             }
 
+
             /*
-             * Jika kedua toren masih di bawah 60%
+             ========================================================
+             * KEDUANYA SUDAH 60% ATAU LEBIH
+             ========================================================
+             *
+             * Tidak ada toren yang berada dalam kondisi prioritas.
+             * Valve ditutup sampai ada permintaan berikutnya.
              */
-            elseif (
-                $levelA < $minLevel &&
-                $levelB < $minLevel
-            ) {
 
-                if ($levelA == $levelB) {
+            else {
 
-                    $valveA = 'OPEN';
-                    $valveB = 'OPEN';
-
-                } elseif ($levelA < $levelB) {
-
-                    $valveA = 'OPEN';
-                    $valveB = 'CLOSE';
-
-                } else {
-
-                    $valveA = 'CLOSE';
-                    $valveB = 'OPEN';
-
-                }
+                $valveA = 'CLOSE';
+                $valveB = 'CLOSE';
             }
 
+
             /*
-             * Jika A mencapai 95%
+             ========================================================
+             * PENGAMAN BATAS 95%
+             ========================================================
+             *
+             * Jika salah satu toren mencapai 95%,
+             * valve toren tersebut wajib ditutup.
              */
+
             if ($levelA >= $maxLevel) {
                 $valveA = 'CLOSE';
             }
 
-            /*
-             * Jika B mencapai 95%
-             */
             if ($levelB >= $maxLevel) {
                 $valveB = 'CLOSE';
             }
         }
+
+
+        /*
+         ============================================================
+         * SIMPAN HASIL KONTROL
+         ============================================================
+         */
 
         $updateData = [
             'pump'       => $pump,
@@ -269,6 +378,9 @@ class AutoControlService
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
+        /*
+         * Jika data control sudah ada
+         */
         if (isset($control['id'])) {
 
             $this->controlModel->update(
@@ -276,13 +388,20 @@ class AutoControlService
                 $updateData
             );
 
-            return $this->controlModel->find($control['id']);
+            return $this->controlModel->find(
+                $control['id']
+            );
         }
 
+        /*
+         * Jika belum ada data control
+         */
         $updateData['mode'] = 'AUTO';
         $updateData['created_at'] = date('Y-m-d H:i:s');
 
-        $id = $this->controlModel->insert($updateData);
+        $id = $this->controlModel->insert(
+            $updateData
+        );
 
         return $this->controlModel->find($id);
     }
