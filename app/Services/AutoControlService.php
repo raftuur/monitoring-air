@@ -105,14 +105,14 @@ class AutoControlService
         if (!$setting) {
 
             $setting = [
-                'level_utama_min' => 30,
-                'level_utama_max' => 100,
+                'level_utama_min' => 60,
+                'level_utama_max' => 95,
 
-                'level_a_min' => 30,
-                'level_a_max' => 100,
+                'level_a_min' => 60,
+                'level_a_max' => 95,
 
-                'level_b_min' => 30,
-                'level_b_max' => 100,
+                'level_b_min' => 60,
+                'level_b_max' => 95,
             ];
         }
 
@@ -132,6 +132,12 @@ class AutoControlService
         $levelA     = (float) ($sensor['level_a'] ?? 0);
         $levelB     = (float) ($sensor['level_b'] ?? 0);
 
+        $minLevel = 60;
+        $maxLevel = 95;
+
+        $valveA = $control['valve_a'] ?? 'CLOSE';
+        $valveB = $control['valve_b'] ?? 'CLOSE';
+
         /*
          * POMPA
          *
@@ -139,71 +145,121 @@ class AutoControlService
          * Toren utama tinggi  -> pompa OFF
          */
 
-        if ($levelUtama <= (float) $setting['level_utama_min']) {
+        if ($levelUtama < 60) {
 
+            // Toren utama di bawah 60%
+            // Pompa mengisi toren utama
             $pump = 'ON';
 
-        } elseif ($levelUtama >= (float) $setting['level_utama_max']) {
+        } elseif ($levelUtama >= 95) {
 
+            // Toren utama mencapai 95%
+            // Pompa dimatikan
             $pump = 'OFF';
 
         } else {
 
+            // Di antara 60% sampai kurang dari 95%
+            // Pertahankan kondisi pompa sebelumnya
             $pump = $control['pump'];
         }
 
         /*
-         * VALVE A
+         * VALVE A & VALVE B
          *
-         * Toren A rendah -> Valve A OPEN
-         * Toren A tinggi -> Valve A CLOSE
+         * Logika distribusi air ke Toren A dan Toren B
          */
-
-        if ($levelUtama <= (float) $setting['level_utama_min']) {
-
-            // Air Toren Utama tidak cukup
-            $valveA = 'CLOSE';
-
-        } elseif ($levelA <= (float) $setting['level_a_min']) {
-
-            // Toren Utama cukup dan Toren A masih rendah
-            $valveA = 'OPEN';
-
-        } elseif ($levelA >= (float) $setting['level_a_max']) {
-
-            // Toren A sudah mencapai batas maksimum
-            $valveA = 'CLOSE';
-
-        } else {
-
-            $valveA = $control['valve_a'];
-        }
 
         /*
-         * VALVE B
-         *
-         * Toren B rendah -> Valve B OPEN
-         * Toren B tinggi -> Valve B CLOSE
+         * Jika Toren Utama di bawah 60%
+         * maka distribusi ke Toren A dan B dihentikan.
          */
+        if ($levelUtama < 60) {
 
-        if ($levelUtama <= (float) $setting['level_utama_min']) {
-
-            // Air Toren Utama tidak cukup
-            $valveB = 'CLOSE';
-
-        } elseif ($levelB <= (float) $setting['level_b_min']) {
-
-            // Toren Utama cukup dan Toren B masih rendah
-            $valveB = 'OPEN';
-
-        } elseif ($levelB >= (float) $setting['level_b_max']) {
-
-            // Toren B sudah mencapai batas maksimum
+            // Air utama tidak cukup
+            $valveA = 'CLOSE';
             $valveB = 'CLOSE';
 
         } else {
 
-            $valveB = $control['valve_b'];
+            /*
+             * Jika kedua toren sudah mencapai 95%
+             */
+            if (
+                $levelA >= $maxLevel &&
+                $levelB >= $maxLevel
+            ) {
+
+                $valveA = 'CLOSE';
+                $valveB = 'CLOSE';
+
+            }
+
+            /*
+             * Jika hanya Toren A yang masih rendah
+             */
+            elseif (
+                $levelA < $minLevel &&
+                $levelB >= $minLevel
+            ) {
+
+                $valveA = 'OPEN';
+                $valveB = 'CLOSE';
+
+            }
+
+            /*
+             * Jika hanya Toren B yang masih rendah
+             */
+            elseif (
+                $levelB < $minLevel &&
+                $levelA >= $minLevel
+            ) {
+
+                $valveA = 'CLOSE';
+                $valveB = 'OPEN';
+
+            }
+
+            /*
+             * Jika kedua toren masih di bawah 60%
+             */
+            elseif (
+                $levelA < $minLevel &&
+                $levelB < $minLevel
+            ) {
+
+                if ($levelA == $levelB) {
+
+                    $valveA = 'OPEN';
+                    $valveB = 'OPEN';
+
+                } elseif ($levelA < $levelB) {
+
+                    $valveA = 'OPEN';
+                    $valveB = 'CLOSE';
+
+                } else {
+
+                    $valveA = 'CLOSE';
+                    $valveB = 'OPEN';
+
+                }
+            }
+
+            /*
+             * Jika A mencapai 95%
+             */
+            if ($levelA >= $maxLevel) {
+                $valveA = 'CLOSE';
+            }
+
+            /*
+             * Jika B mencapai 95%
+             */
+            if ($levelB >= $maxLevel) {
+                $valveB = 'CLOSE';
+            }
         }
 
         $updateData = [

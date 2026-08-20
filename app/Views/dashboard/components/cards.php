@@ -1,3 +1,35 @@
+<?php
+
+function getLevelStatus($level)
+{
+    $level = (float) $level;
+
+    if ($level < 60) {
+        return [
+            'text'  => 'Rendah',
+            'class' => 'bg-danger'
+        ];
+    }
+
+    if ($level >= 95) {
+        return [
+            'text'  => 'Penuh',
+            'class' => 'bg-primary'
+        ];
+    }
+
+    return [
+        'text'  => 'Normal',
+        'class' => 'bg-success'
+    ];
+}
+
+$statusUtama = getLevelStatus($sensor['level_utama']);
+$statusA     = getLevelStatus($sensor['level_a']);
+$statusB     = getLevelStatus($sensor['level_b']);
+
+?>
+
 <div class="row">
 
     <!-- Toren Utama -->
@@ -19,9 +51,10 @@
                             <?= esc($sensor['level_utama']) ?>%
                         </h2>
 
-                        <span class="badge bg-success">
+                        <span id="statusUtama"
+                              class="badge <?= $statusUtama['class'] ?>">
 
-                            Normal
+                            <?= $statusUtama['text'] ?>
 
                         </span>
 
@@ -51,6 +84,7 @@
 
     </div>
 
+
     <!-- Toren A -->
     <div class="col-xl-3 col-md-6 mb-4">
 
@@ -63,18 +97,17 @@
                     <div>
 
                         <small class="text-muted">
-
                             Toren A
-
                         </small>
 
                         <h2 id="levelA" class="mt-2">
                             <?= esc($sensor['level_a']) ?>%
                         </h2>
 
-                        <span class="badge bg-success">
+                        <span id="statusA"
+                              class="badge <?= $statusA['class'] ?>">
 
-                            Aman
+                            <?= $statusA['text'] ?>
 
                         </span>
 
@@ -104,6 +137,7 @@
 
     </div>
 
+
     <!-- Toren B -->
     <div class="col-xl-3 col-md-6 mb-4">
 
@@ -116,18 +150,17 @@
                     <div>
 
                         <small class="text-muted">
-
                             Toren B
-
                         </small>
 
                         <h2 id="levelB" class="mt-2">
                             <?= esc($sensor['level_b']) ?>%
                         </h2>
 
-                        <span class="badge bg-warning text-dark">
+                        <span id="statusB"
+                              class="badge <?= $statusB['class'] ?>">
 
-                            Sedang
+                            <?= $statusB['text'] ?>
 
                         </span>
 
@@ -157,6 +190,7 @@
 
     </div>
 
+
     <!-- Mode -->
     <div class="col-xl-3 col-md-6 mb-4">
 
@@ -169,9 +203,7 @@
                     <div>
 
                         <small class="text-muted">
-
                             Mode Sistem
-
                         </small>
 
                         <h2 id="modeSystem" class="mt-2">
@@ -179,9 +211,13 @@
                         </h2>
 
                         <span id="modeBadge"
-                              class="badge <?= $sensor['mode'] == 'AUTO' ? 'bg-success' : 'bg-warning text-dark' ?>">
+                              class="badge <?= $sensor['mode'] == 'AUTO'
+                                  ? 'bg-success'
+                                  : 'bg-warning text-dark' ?>">
 
-                            <?= $sensor['mode'] == 'AUTO' ? 'Mode Otomatis' : 'Mode Manual' ?>
+                            <?= $sensor['mode'] == 'AUTO'
+                                ? 'Mode Otomatis'
+                                : 'Mode Manual' ?>
 
                         </span>
 

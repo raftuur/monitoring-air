@@ -44,7 +44,10 @@ class Sensor extends BaseController
             'created_at'  => date('Y-m-d H:i:s'),
         ];
 
-        $sensorModel->insert($sensorData);
+        /*
+         * Insert data sensor
+         */
+        $sensorId = $sensorModel->insert($sensorData);
 
         /*
          * Proses kontrol otomatis
@@ -52,6 +55,29 @@ class Sensor extends BaseController
         $autoControlService = new AutoControlService();
 
         $control = $autoControlService->processAuto($sensorData);
+
+        /*
+         * Sinkronkan hasil kontrol dengan data monitoring
+         */
+        if ($control) {
+
+            $sensorUpdate = [
+                'valve_a' => $control['valve_a'] ?? 'CLOSE',
+                'valve_b' => $control['valve_b'] ?? 'CLOSE',
+                'pump'    => $control['pump'] ?? 'OFF',
+                'mode'    => $control['mode'] ?? 'AUTO',
+            ];
+
+            $sensorModel->update(
+                $sensorId,
+                $sensorUpdate
+            );
+
+            /*
+             * Ambil kembali data sensor setelah diperbarui
+             */
+            $sensorData = $sensorModel->find($sensorId);
+        }
 
         return $this->response->setJSON([
             'success' => true,
