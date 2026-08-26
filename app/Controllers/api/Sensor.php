@@ -8,6 +8,38 @@ use App\Services\AutoControlService;
 
 class Sensor extends BaseController
 {
+    /*
+     * GET /api/sensor
+     *
+     * Mengambil data sensor terbaru.
+     */
+    public function index()
+    {
+        $sensorModel = new SensorDataModel();
+
+        $sensor = $sensorModel
+            ->orderBy('id', 'DESC')
+            ->first();
+
+        if (!$sensor) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Belum ada data sensor'
+            ])->setStatusCode(404);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'data'    => $sensor
+        ]);
+    }
+
+
+    /*
+     * POST /api/sensor
+     *
+     * Menerima data simulator/sensor.
+     */
     public function store()
     {
         $data = $this->request->getJSON(true);
@@ -35,37 +67,71 @@ class Sensor extends BaseController
             'volume_a'    => $data['volume_a'] ?? 0,
             'volume_b'    => $data['volume_b'] ?? 0,
 
-            'valve_a'     => $data['valve_a'] ?? 'CLOSE',
-            'valve_b'     => $data['valve_b'] ?? 'CLOSE',
+            /*
+             * Nilai aktuator akan diperbarui
+             * berdasarkan hasil AutoControlService.
+             */
+            'valve_a'     => 'CLOSE',
+            'valve_b'     => 'CLOSE',
+            'pump'        => 'OFF',
 
-            'pump'        => $data['pump'] ?? 'OFF',
-            'mode'        => $data['mode'] ?? 'AUTO',
+            'mode'        => strtoupper(
+                $data['mode'] ?? 'AUTO'
+            ),
 
             'created_at'  => date('Y-m-d H:i:s'),
         ];
 
+
         /*
          * Insert data sensor
          */
-        $sensorId = $sensorModel->insert($sensorData);
+        $sensorId = $sensorModel->insert(
+            $sensorData
+        );
+
+
+        if (!$sensorId) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'Gagal menyimpan data sensor'
+            ])->setStatusCode(500);
+        }
+
 
         /*
          * Proses kontrol otomatis
          */
-        $autoControlService = new AutoControlService();
+        $autoControlService =
+            new AutoControlService();
 
-        $control = $autoControlService->processAuto($sensorData);
+        $control =
+            $autoControlService->processAuto(
+                $sensorData
+            );
+
 
         /*
-         * Sinkronkan hasil kontrol dengan data monitoring
+         * Sinkronkan hasil kontrol
+         * dengan data sensor
          */
         if ($control) {
 
             $sensorUpdate = [
-                'valve_a' => $control['valve_a'] ?? 'CLOSE',
-                'valve_b' => $control['valve_b'] ?? 'CLOSE',
-                'pump'    => $control['pump'] ?? 'OFF',
-                'mode'    => $control['mode'] ?? 'AUTO',
+                'valve_a' =>
+                    $control['valve_a'] ?? 'CLOSE',
+
+                'valve_b' =>
+                    $control['valve_b'] ?? 'CLOSE',
+
+                'pump' =>
+                    $control['pump'] ?? 'OFF',
+
+                'mode' =>
+                    $control['mode'] ?? 'AUTO',
+
+                'updated_at' =>
+                    date('Y-m-d H:i:s'),
             ];
 
             $sensorModel->update(
@@ -73,17 +139,26 @@ class Sensor extends BaseController
                 $sensorUpdate
             );
 
+
             /*
-             * Ambil kembali data sensor setelah diperbarui
+             * Ambil kembali data sensor
              */
-            $sensorData = $sensorModel->find($sensorId);
+            $sensorData =
+                $sensorModel->find($sensorId);
         }
+
 
         return $this->response->setJSON([
             'success' => true,
-            'message' => 'Data sensor berhasil disimpan',
-            'data'    => $sensorData,
-            'control' => $control
+
+            'message' =>
+                'Data sensor berhasil disimpan',
+
+            'data' =>
+                $sensorData,
+
+            'control' =>
+                $control
         ]);
     }
 }

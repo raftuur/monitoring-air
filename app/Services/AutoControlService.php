@@ -97,30 +97,6 @@ class AutoControlService
         $control = $this->getLatestControl();
 
         /*
-         * Ambil pengaturan sistem
-         */
-        $setting = $this->settingModel
-            ->orderBy('id', 'ASC')
-            ->first();
-
-        /*
-         * Default setting
-         */
-        if (!$setting) {
-
-            $setting = [
-                'level_utama_min' => 60,
-                'level_utama_max' => 95,
-
-                'level_a_min' => 60,
-                'level_a_max' => 95,
-
-                'level_b_min' => 60,
-                'level_b_max' => 95,
-            ];
-        }
-
-        /*
          * Hanya bekerja pada mode AUTO
          */
         if (($control['mode'] ?? 'AUTO') !== 'AUTO') {
@@ -135,33 +111,32 @@ class AutoControlService
         $levelB     = (float) ($sensor['level_b'] ?? 0);
 
         /*
-         * Batas sistem
+         * Batas sistem sesuai laporan
          */
         $minLevel = 60;
         $maxLevel = 95;
 
         /*
-         * Kondisi awal
+         * Pertahankan status aktuator sebelumnya
          */
-        $pump = $control['pump'] ?? 'OFF';
-
-        $valveA = 'CLOSE';
-        $valveB = 'CLOSE';
+        $pump   = $control['pump'] ?? 'OFF';
+        $valveA = $control['valve_a'] ?? 'CLOSE';
+        $valveB = $control['valve_b'] ?? 'CLOSE';
 
 
         /*
          ============================================================
-         * 1. KONTROL POMPA TORAN UTAMA
+         * 1. KONTROL POMPA BERDASARKAN TOREN UTAMA
          ============================================================
          *
-         * Toren Utama < 60%
+         * Utama < 60%
          *      -> Pompa ON
          *
-         * Toren Utama >= 95%
+         * Utama >= 95%
          *      -> Pompa OFF
          *
-         * Di antara 60% - 94%
-         *      -> Pertahankan kondisi sebelumnya
+         * Utama 60% - <95%
+         *      -> Pertahankan status pompa sebelumnya
          */
 
         if ($levelUtama < $minLevel) {
@@ -180,37 +155,225 @@ class AutoControlService
 
         /*
          ============================================================
-         * 2. DISTRIBUSI AIR KE TOREN A DAN B
+         * 2. KONTROL VALVE
          ============================================================
          *
          * Jika Toren Utama < 60%
-         *      -> Tidak boleh distribusi
+         *      -> Kedua valve CLOSE
          *
-         * Jika Toren Utama >= 60%
-         *      -> Distribusi diperbolehkan
+         * Jika Toren Utama >= 95%
+         *      -> Kedua valve CLOSE
          *
-         * Sistem menentukan prioritas berdasarkan level A dan B.
+         * Jika Toren Utama 60% - <95%
+         *      -> Distribusi berdasarkan level Toren A dan B
+         */
+
+
+        /*
+         ============================================================
+         * TOREN UTAMA RENDAH
+         ============================================================
          */
 
         if ($levelUtama < $minLevel) {
 
-            /*
-             * Air Toren Utama belum mencukupi.
-             * Tutup kedua valve.
-             */
+            $valveA = 'CLOSE';
+            $valveB = 'CLOSE';
+        }
+
+
+        /*
+         ============================================================
+         * TOREN UTAMA PENUH
+         ============================================================
+         */
+
+        elseif ($levelUtama >= $maxLevel) {
 
             $valveA = 'CLOSE';
             $valveB = 'CLOSE';
+        }
 
-        } else {
+
+        /*
+         ============================================================
+         * TOREN UTAMA 60% - <95%
+         ============================================================
+         */
+
+        else {
 
             /*
              ========================================================
-             * KEDUA TOREN SUDAH PENUH
-             ========================================================
+             * 1. KEDUA TOREN DISTRIBUSI DI BAWAH 60%
+             * ========================================================
+             *
+             * Jika berbeda:
+             *      -> Prioritaskan level yang lebih rendah
+             *
+             * Jika sama:
+             *      -> Buka kedua valve
              */
 
             if (
+                $levelA < $minLevel &&
+                $levelB < $minLevel
+            ) {
+
+                /*
+                 * Toren A lebih rendah
+                 */
+                if ($levelA < $levelB) {
+
+                    $valveA = 'OPEN';
+                    $valveB = 'CLOSE';
+                }
+
+                /*
+                 * Toren B lebih rendah
+                 */
+                elseif ($levelB < $levelA) {
+
+                    $valveA = 'CLOSE';
+                    $valveB = 'OPEN';
+                }
+
+                /*
+                 * Level A dan B sama
+                 */
+                else {
+
+                    $valveA = 'OPEN';
+                    $valveB = 'OPEN';
+                }
+            }
+
+
+            /*
+             ========================================================
+             * 2. HANYA TOREN A DI BAWAH 60%
+             * ========================================================
+             */
+
+            elseif (
+                $levelA < $minLevel &&
+                $levelB >= $minLevel &&
+                $levelB < $maxLevel
+            ) {
+
+                $valveA = 'OPEN';
+                $valveB = 'CLOSE';
+            }
+
+
+            /*
+             ========================================================
+             * 3. HANYA TOREN B DI BAWAH 60%
+             * ========================================================
+             */
+
+            elseif (
+                $levelB < $minLevel &&
+                $levelA >= $minLevel &&
+                $levelA < $maxLevel
+            ) {
+
+                $valveA = 'CLOSE';
+                $valveB = 'OPEN';
+            }
+
+
+            /*
+             ========================================================
+             * 4. TOREN A PENUH, B MASIH RENDAH
+             * ========================================================
+             *
+             * A >=95%
+             * B <60%
+             *
+             * Tutup A, buka B.
+             */
+
+            elseif (
+                $levelA >= $maxLevel &&
+                $levelB < $minLevel
+            ) {
+
+                $valveA = 'CLOSE';
+                $valveB = 'OPEN';
+            }
+
+
+            /*
+             ========================================================
+             * 5. TOREN B PENUH, A MASIH RENDAH
+             * ========================================================
+             *
+             * B >=95%
+             * A <60%
+             *
+             * Tutup B, buka A.
+             */
+
+            elseif (
+                $levelB >= $maxLevel &&
+                $levelA < $minLevel
+            ) {
+
+                $valveA = 'OPEN';
+                $valveB = 'CLOSE';
+            }
+
+
+            /*
+             ========================================================
+             * 6. TOREN A PENUH, B NORMAL
+             * ========================================================
+             *
+             * A >=95%
+             * B 60%-<95%
+             *
+             * Tidak ada toren yang membutuhkan pengisian.
+             */
+
+            elseif (
+                $levelA >= $maxLevel &&
+                $levelB >= $minLevel &&
+                $levelB < $maxLevel
+            ) {
+
+                $valveA = 'CLOSE';
+                $valveB = 'CLOSE';
+            }
+
+
+            /*
+             ========================================================
+             * 7. TOREN B PENUH, A NORMAL
+             * ========================================================
+             *
+             * B >=95%
+             * A 60%-<95%
+             */
+
+            elseif (
+                $levelB >= $maxLevel &&
+                $levelA >= $minLevel &&
+                $levelA < $maxLevel
+            ) {
+
+                $valveA = 'CLOSE';
+                $valveB = 'CLOSE';
+            }
+
+
+            /*
+             ========================================================
+             * 8. KEDUA TOREN PENUH
+             * ========================================================
+             */
+
+            elseif (
                 $levelA >= $maxLevel &&
                 $levelB >= $maxLevel
             ) {
@@ -222,144 +385,18 @@ class AutoControlService
 
             /*
              ========================================================
-             * A PENUH, B MASIH MEMBUTUHKAN AIR
-             ========================================================
-             */
-
-            elseif (
-                $levelA >= $maxLevel &&
-                $levelB < $maxLevel
-            ) {
-
-                $valveA = 'CLOSE';
-                $valveB = 'OPEN';
-            }
-
-
-            /*
-             ========================================================
-             * B PENUH, A MASIH MEMBUTUHKAN AIR
-             ========================================================
-             */
-
-            elseif (
-                $levelB >= $maxLevel &&
-                $levelA < $maxLevel
-            ) {
-
-                $valveA = 'OPEN';
-                $valveB = 'CLOSE';
-            }
-
-
-            /*
-             ========================================================
-             * KEDUA TOREN DI BAWAH 60%
-             ========================================================
-             */
-
-            elseif (
-                $levelA < $minLevel &&
-                $levelB < $minLevel
-            ) {
-
-                /*
-                 * Jika level A lebih rendah
-                 * maka A diprioritaskan.
-                 */
-
-                if ($levelA < $levelB) {
-
-                    $valveA = 'OPEN';
-                    $valveB = 'CLOSE';
-                }
-
-                /*
-                 * Jika level B lebih rendah
-                 * maka B diprioritaskan.
-                 */
-
-                elseif ($levelB < $levelA) {
-
-                    $valveA = 'CLOSE';
-                    $valveB = 'OPEN';
-                }
-
-                /*
-                 * Jika level sama
-                 * maka kedua valve dibuka.
-                 */
-
-                else {
-
-                    $valveA = 'OPEN';
-                    $valveB = 'OPEN';
-                }
-            }
-
-
-            /*
-             ========================================================
-             * A DI BAWAH 60%, B SUDAH 60% ATAU LEBIH
-             ========================================================
-             */
-
-            elseif (
-                $levelA < $minLevel &&
-                $levelB >= $minLevel
-            ) {
-
-                $valveA = 'OPEN';
-                $valveB = 'CLOSE';
-            }
-
-
-            /*
-             ========================================================
-             * B DI BAWAH 60%, A SUDAH 60% ATAU LEBIH
-             ========================================================
-             */
-
-            elseif (
-                $levelB < $minLevel &&
-                $levelA >= $minLevel
-            ) {
-
-                $valveA = 'CLOSE';
-                $valveB = 'OPEN';
-            }
-
-
-            /*
-             ========================================================
-             * KEDUANYA SUDAH 60% ATAU LEBIH
-             ========================================================
+             * 9. KEDUA TOREN NORMAL
+             * ========================================================
              *
-             * Tidak ada toren yang berada dalam kondisi prioritas.
-             * Valve ditutup sampai ada permintaan berikutnya.
+             * A 60%-<95%
+             * B 60%-<95%
+             *
+             * Tidak ada permintaan pengisian.
              */
 
             else {
 
                 $valveA = 'CLOSE';
-                $valveB = 'CLOSE';
-            }
-
-
-            /*
-             ========================================================
-             * PENGAMAN BATAS 95%
-             ========================================================
-             *
-             * Jika salah satu toren mencapai 95%,
-             * valve toren tersebut wajib ditutup.
-             */
-
-            if ($levelA >= $maxLevel) {
-                $valveA = 'CLOSE';
-            }
-
-            if ($levelB >= $maxLevel) {
                 $valveB = 'CLOSE';
             }
         }
@@ -378,6 +415,7 @@ class AutoControlService
             'updated_at' => date('Y-m-d H:i:s'),
         ];
 
+
         /*
          * Jika data control sudah ada
          */
@@ -392,6 +430,7 @@ class AutoControlService
                 $control['id']
             );
         }
+
 
         /*
          * Jika belum ada data control
